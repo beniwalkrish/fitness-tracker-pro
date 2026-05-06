@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign Up - FitTrack Pro</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div class="auth-container">
+    <div class="auth-box">
+      <div style="text-align: center; margin-bottom: 24px;">
+        <div style="font-size: 48px; margin-bottom: 16px;">💪</div>
+        <h1 class="auth-title">Join FitTrack Pro</h1>
+        <p class="auth-subtitle">Start your fitness journey today</p>
+      </div>
+
+      <div id="error-message" style="display: none;"></div>
+      <div id="success-message" style="display: none;"></div>
+
+      <form id="signup-form">
+        <div class="form-group">
+          <label class="form-label">Username</label>
+          <input type="text" id="username" name="username" class="form-control" placeholder="Your username" required>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Email Address</label>
+          <input type="email" id="email" name="email" class="form-control" placeholder="you@example.com" required>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          <input type="password" id="password" name="password" class="form-control" placeholder="••••••••" required>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Confirm Password</label>
+          <input type="password" id="confirmPassword" name="confirmPassword" class="form-control" placeholder="••••••••" required>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Age</label>
+            <input type="number" id="age" name="age" class="form-control" placeholder="25" min="1" max="120">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Height (cm)</label>
+            <input type="number" id="height" name="height" class="form-control" placeholder="170" min="1" max="300" step="0.1">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Gender</label>
+          <select id="gender" name="gender" class="form-control">
+            <option value="">Select gender</option>
+            <option value="Male">Male</option>
+            <option value="Female">Female</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block" style="padding: 12px;">
+          Create Account
+        </button>
+      </form>
+
+      <div class="auth-link">
+        Already have an account? <a href="/auth/login">Sign in</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    document.getElementById('signup-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const formData = {
+        username: document.getElementById('username').value,
+        email: document.getElementById('email').value,
+        password: document.getElementById('password').value,
+        confirmPassword: document.getElementById('confirmPassword').value,
+        age: document.getElementById('age').value || null,
+        height: document.getElementById('height').value || null,
+        gender: document.getElementById('gender').value || null
+      };
+
+      const errorDiv = document.getElementById('error-message');
+      const successDiv = document.getElementById('success-message');
+
+      try {
+        const response = await fetch('/auth/signup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(formData)
+        });
+
+        const data = await response.json();
+
+        if (response.ok) {
+          successDiv.innerHTML = '<div class="alert alert-success">✓ Account created successfully! Redirecting to login...</div>';
+          successDiv.style.display = 'block';
+          setTimeout(() => {
+            window.location.href = '/auth/login';
+          }, 2000);
+        } else {
+          console.error('Signup error:', data);
+          const errorMessage = data.error || 'Signup failed. Please check your input and try again.';
+          errorDiv.innerHTML = `<div class="alert alert-error">✗ ${errorMessage}</div>`;
+          errorDiv.style.display = 'block';
+        }
+      } catch (error) {
+        console.error('Network error:', error);
+        errorDiv.innerHTML = '<div class="alert alert-error">✗ Network error. Please check your connection and try again.</div>';
+        errorDiv.style.display = 'block';
+      }
+    });
+  </script>
+</body>
+</html>

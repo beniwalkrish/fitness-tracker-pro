@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login - FitTrack Pro</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div class="auth-container">
+    <div class="auth-box">
+      <div style="text-align: center; margin-bottom: 24px;">
+        <div style="font-size: 48px; margin-bottom: 16px;">💪</div>
+        <h1 class="auth-title">FitTrack Pro</h1>
+        <p class="auth-subtitle">Your Personal Fitness Companion</p>
+      </div>
+
+      <div id="error-message" style="display: none;"></div>
+
+      <form id="login-form">
+        <div class="form-group">
+          <label class="form-label">Email Address</label>
+          <input type="email" id="email" name="email" class="form-control" placeholder="you@example.com" required>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          <input type="password" id="password" name="password" class="form-control" placeholder="••••••••" required>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block" style="padding: 12px;">
+          Sign In
+        </button>
+      </form>
+
+      <div class="auth-link">
+        Don't have an account? <a href="/auth/signup">Create one</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const email = document.getElementById('email').value;
+      const password = document.getElementById('password').value;
+      const errorDiv = document.getElementById('error-message');
+
+      try {
+        const response = await fetch('/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+
+        const data = await response.json();
+
+        if (response.ok) {
+          window.location.href = '/dashboard';
+        } else {
+          console.error('Login error:', data);
+          const errorMessage = data.error || 'Login failed. Please check your credentials.';
+          errorDiv.innerHTML = `<div class="alert alert-error">✗ ${errorMessage}</div>`;
+          errorDiv.style.display = 'block';
+        }
+      } catch (error) {
+        console.error('Network error:', error);
+        errorDiv.innerHTML = '<div class="alert alert-error">✗ Network error. Please check your connection and try again.</div>';
+        errorDiv.style.display = 'block';
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Profile - FitTrack Pro</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div id="sidebar-container"></div>
+  
+  <div class="main-content">
+    <div class="page-container">
+      <div class="page-header">
+        <h1 class="page-title">Profile</h1>
+        <p class="page-subtitle">Manage your account and personal information</p>
+      </div>
+
+      <!-- Profile Card -->
+      <div class="card" style="max-width: 600px;">
+        <div style="display: flex; align-items: center; margin-bottom: 32px;">
+          <div id="profile-avatar" style="width: 80px; height: 80px; border-radius: 50%; background: linear-gradient(135deg, #6366f1, #8b5cf6); display: flex; align-items: center; justify-content: center; font-size: 32px; color: white; margin-right: 24px;">U</div>
+          <div>
+            <h2 id="profile-username" style="margin-bottom: 8px;">Username</h2>
+            <p id="profile-email" style="color: var(--text-tertiary);">user@email.com</p>
+          </div>
+        </div>
+
+        <form id="profile-form">
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Age</label>
+              <input type="number" id="age" class="form-control" placeholder="25" min="1" max="120">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Height (cm)</label>
+              <input type="number" id="height" class="form-control" placeholder="170" min="1" max="300" step="0.1">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Gender</label>
+              <select id="gender" class="form-control">
+                <option value="">Select gender</option>
+                <option value="Male">Male</option>
+                <option value="Female">Female</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary" style="margin-top: 24px;">Update Profile</button>
+        </form>
+      </div>
+
+      <!-- Metrics Card -->
+      <div class="card" style="margin-top: 32px; max-width: 600px;">
+        <h3 style="margin-bottom: 24px;">Your Metrics</h3>
+        
+        <div class="grid grid-2">
+          <div>
+            <p style="color: var(--text-tertiary); font-size: 14px; margin-bottom: 8px;">BMI</p>
+            <p style="font-size: 24px; font-weight: bold;" id="metric-bmi">N/A</p>
+          </div>
+          <div>
+            <p style="color: var(--text-tertiary); font-size: 14px; margin-bottom: 8px;">Current Weight</p>
+            <p style="font-size: 24px; font-weight: bold;" id="metric-weight">N/A</p>
+          </div>
+          <div>
+            <p style="color: var(--text-tertiary); font-size: 14px; margin-bottom: 8px;">Height</p>
+            <p style="font-size: 24px; font-weight: bold;" id="metric-height">N/A</p>
+          </div>
+          <div>
+            <p style="color: var(--text-tertiary); font-size: 14px; margin-bottom: 8px;">Total Workouts</p>
+            <p style="font-size: 24px; font-weight: bold;" id="metric-workouts">0</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Account Info -->
+      <div class="card" style="margin-top: 32px; max-width: 600px;">
+        <h3 style="margin-bottom: 24px;">Account Information</h3>
+        
+        <div style="margin-bottom: 16px;">
+          <p style="color: var(--text-tertiary); font-size: 12px; margin-bottom: 4px;">Member Since</p>
+          <p id="member-since">-</p>
+        </div>
+
+        <button class="btn btn-danger" onclick="logout()">Logout</button>
+      </div>
+
+      <div id="message" style="margin-top: 32px;"></div>
+    </div>
+  </div>
+
+  <script src="/js/sidebar.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      loadSidebar();
+      loadProfile();
+      loadMetrics();
+    });
+
+    document.getElementById('profile-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const profileData = {
+        age: document.getElementById('age').value || null,
+        height: document.getElementById('height').value || null,
+        gender: document.getElementById('gender').value || null
+      };
+
+      try {
+        const response = await fetch('/api/users/me', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(profileData)
+        });
+
+        const messageDiv = document.getElementById('message');
+        if (response.ok) {
+          messageDiv.innerHTML = '<div class="alert alert-success">Profile updated successfully!</div>';
+          loadMetrics();
+        } else {
+          const error = await response.json();
+          messageDiv.innerHTML = `<div class="alert alert-error">${error.error}</div>`;
+        }
+      } catch (error) {
+        console.error('Error:', error);
+        document.getElementById('message').innerHTML = '<div class="alert alert-error">Failed to update profile</div>';
+      }
+    });
+
+    async function loadProfile() {
+      try {
+        const response = await fetch('/api/users/me');
+        if (response.ok) {
+          const user = await response.json();
+          document.getElementById('profile-username').textContent = user.username;
+          document.getElementById('profile-email').textContent = user.email;
+          document.getElementById('age').value = user.age || '';
+          document.getElementById('height').value = user.height_cm || '';
+          document.getElementById('gender').value = user.gender || '';
+          document.getElementById('profile-avatar').textContent = user.username.charAt(0).toUpperCase();
+          
+          // Format date
+          const date = new Date(user.created_at);
+          document.getElementById('member-since').textContent = date.toLocaleDateString('en-US', {
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric'
+          });
+        }
+      } catch (error) {
+        console.error('Error loading profile:', error);
+      }
+    }
+
+    async function loadMetrics() {
+      try {
+        const response = await fetch('/api/users/metrics');
+        if (response.ok) {
+          const metrics = await response.json();
+          document.getElementById('metric-bmi').textContent = metrics.bmi;
+          document.getElementById('metric-weight').textContent = metrics.currentWeight !== 0 ? metrics.currentWeight + ' kg' : 'N/A';
+          document.getElementById('metric-height').textContent = metrics.height !== 0 ? metrics.height + ' cm' : 'N/A';
+          document.getElementById('metric-workouts').textContent = metrics.todayWorkouts;
+        }
+      } catch (error) {
+        console.error('Error loading metrics:', error);
+      }
+    }
+
+    function logout() {
+      if (confirm('Are you sure you want to logout?')) {
+        window.location.href = '/auth/logout';
+      }
+    }
+  </script>
+</body>
+</html>

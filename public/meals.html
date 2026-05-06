@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Meals - FitTrack Pro</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div id="sidebar-container"></div>
+  
+  <div class="main-content">
+    <div class="page-container">
+      <div class="page-header">
+        <h1 class="page-title">Calorie Tracker</h1>
+        <p class="page-subtitle">Track your daily meals and calorie intake</p>
+      </div>
+
+      <!-- Today's Summary -->
+      <div class="card" style="margin-bottom: 32px;">
+        <div class="grid grid-2">
+          <div>
+            <p style="color: var(--text-tertiary); font-size: 14px; margin-bottom: 8px;">Today's Total Calories</p>
+            <p style="font-size: 32px; font-weight: bold; background: linear-gradient(135deg, #6366f1, #8b5cf6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;" id="today-total">0</p>
+          </div>
+          <div>
+            <button class="btn btn-primary" id="add-meal-btn">+ Add Meal</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Meals Table -->
+      <div class="card">
+        <div style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center;">
+          <h3>Meal History</h3>
+          <input type="date" id="filter-date" class="form-control" style="width: 200px;">
+        </div>
+        
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Meal Name</th>
+              <th>Type</th>
+              <th>Calories</th>
+              <th>Date</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="meals-tbody">
+            <tr>
+              <td colspan="5" style="text-align: center; color: var(--text-tertiary);">Loading...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add/Edit Modal -->
+  <div class="modal" id="meal-modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-title">Add Meal</h2>
+        <button class="modal-close" id="close-modal">&times;</button>
+      </div>
+
+      <form id="meal-form">
+        <div class="form-group">
+          <label class="form-label">Meal Name</label>
+          <input type="text" id="meal-name" class="form-control" placeholder="e.g., Chicken Salad" required>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Calories</label>
+            <input type="number" id="calories" class="form-control" placeholder="500" min="0" required>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Meal Type</label>
+            <select id="meal-type" class="form-control">
+              <option value="">Select type</option>
+              <option value="Breakfast">Breakfast</option>
+              <option value="Lunch">Lunch</option>
+              <option value="Dinner">Dinner</option>
+              <option value="Snack">Snack</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Date</label>
+          <input type="date" id="meal-date" class="form-control" required>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="cancel-btn">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Meal</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/js/sidebar.js"></script>
+  <script>
+    let currentMealId = null;
+    const modal = document.getElementById('meal-modal');
+    const addBtn = document.getElementById('add-meal-btn');
+    const closeBtn = document.getElementById('close-modal');
+    const cancelBtn = document.getElementById('cancel-btn');
+    const form = document.getElementById('meal-form');
+    const filterDate = document.getElementById('filter-date');
+
+    document.addEventListener('DOMContentLoaded', () => {
+      loadSidebar();
+      
+      // Set today's date as default
+      const today = new Date().toISOString().split('T')[0];
+      document.getElementById('meal-date').value = today;
+      filterDate.value = today;
+
+      loadMeals();
+      loadTodayCalories();
+
+      // Event listeners
+      addBtn.addEventListener('click', openAddModal);
+      closeBtn.addEventListener('click', closeModal);
+      cancelBtn.addEventListener('click', closeModal);
+      form.addEventListener('submit', handleSubmit);
+      filterDate.addEventListener('change', () => {
+        loadMeals();
+        loadTodayCalories();
+      });
+
+      // Close modal when clicking outside
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+      });
+    });
+
+    function openAddModal() {
+      currentMealId = null;
+      document.getElementById('modal-title').textContent = 'Add Meal';
+      form.reset();
+      const today = new Date().toISOString().split('T')[0];
+      document.getElementById('meal-date').value = today;
+      modal.classList.add('active');
+    }
+
+    function closeModal() {
+      modal.classList.remove('active');
+      currentMealId = null;
+    }
+
+    async function handleSubmit(e) {
+      e.preventDefault();
+
+      const meal = {
+        mealName: document.getElementById('meal-name').value,
+        calories: parseInt(document.getElementById('calories').value),
+        mealType: document.getElementById('meal-type').value || null,
+        mealDate: document.getElementById('meal-date').value
+      };
+
+      try {
+        const method = currentMealId ? 'PUT' : 'POST';
+        const url = currentMealId ? `/api/meals/${currentMealId}` : '/api/meals';
+        
+        const response = await fetch(url, {
+          method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(meal)
+        });
+
+        if (response.ok) {
+          closeModal();
+          loadMeals();
+          loadTodayCalories();
+        } else {
+          const error = await response.json();
+          alert(error.error);
+        }
+      } catch (error) {
+        console.error('Error:', error);
+        alert('Failed to save meal');
+      }
+    }
+
+    async function deleteMeal(id) {
+      if (!confirm('Are you sure you want to delete this meal?')) return;
+
+      try {
+        const response = await fetch(`/api/meals/${id}`, {
+          method: 'DELETE'
+        });
+
+        if (response.ok) {
+          loadMeals();
+          loadTodayCalories();
+        } else {
+          alert('Failed to delete meal');
+        }
+      } catch (error) {
+        console.error('Error:', error);
+        alert('Failed to delete meal');
+      }
+    }
+
+    async function loadMeals() {
+      try {
+        const response = await fetch('/api/meals');
+        if (response.ok) {
+          let meals = await response.json();
+
+          // Filter by date
+          const selectedDate = filterDate.value;
+          if (selectedDate) {
+            meals = meals.filter(m => m.meal_date === selectedDate);
+          }
+
+          const tbody = document.getElementById('meals-tbody');
+          tbody.innerHTML = '';
+
+          if (meals.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--text-tertiary);">No meals found</td></tr>';
+            return;
+          }
+
+          meals.forEach(meal => {
+            const row = document.createElement('tr');
+            const date = new Date(meal.meal_date).toLocaleDateString();
+            row.innerHTML = `
+              <td>${meal.meal_name}</td>
+              <td>${meal.meal_type || '-'}</td>
+              <td><strong>${meal.calories}</strong> kcal</td>
+              <td>${date}</td>
+              <td>
+                <button class="btn btn-sm btn-secondary" onclick="openEditModal('${JSON.stringify(meal).replace(/'/g, '&#39;')}')">Edit</button>
+                <button class="btn btn-sm btn-danger" onclick="deleteMeal(${meal.id})">Delete</button>
+              </td>
+            `;
+            tbody.appendChild(row);
+          });
+        }
+      } catch (error) {
+        console.error('Error loading meals:', error);
+      }
+    }
+
+    async function loadTodayCalories() {
+      try {
+        const today = filterDate.value;
+        const response = await fetch(`/api/meals/today`);
+        if (response.ok) {
+          const data = await response.json();
+          document.getElementById('today-total').textContent = data.totalCalories;
+        }
+      } catch (error) {
+        console.error('Error loading today calories:', error);
+      }
+    }
+
+    function openEditModal(mealJson) {
+      const meal = JSON.parse(mealJson);
+      currentMealId = meal.id;
+      document.getElementById('modal-title').textContent = 'Edit Meal';
+      document.getElementById('meal-name').value = meal.meal_name;
+      document.getElementById('calories').value = meal.calories;
+      document.getElementById('meal-type').value = meal.meal_type || '';
+      document.getElementById('meal-date').value = meal.meal_date;
+      modal.classList.add('active');
+    }
+  </script>
+</body>
+</html>

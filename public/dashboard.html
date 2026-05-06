@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard - FitTrack Pro</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div id="sidebar-container"></div>
+  
+  <div class="main-content">
+    <div class="page-container">
+      <div class="page-header">
+        <h1 class="page-title">Dashboard</h1>
+        <p class="page-subtitle">Welcome back! Here's your fitness overview</p>
+      </div>
+
+      <!-- Stats Cards -->
+      <div class="grid grid-4">
+        <div class="card stat-card">
+          <div class="stat-value" id="stat-workouts">0</div>
+          <div class="stat-label">Total Workouts</div>
+        </div>
+        <div class="card stat-card">
+          <div class="stat-value" id="stat-calories">0</div>
+          <div class="stat-label">Total Calories</div>
+        </div>
+        <div class="card stat-card">
+          <div class="stat-value" id="stat-bmi">N/A</div>
+          <div class="stat-label">BMI</div>
+        </div>
+        <div class="card stat-card">
+          <div class="stat-value" id="stat-weight">N/A</div>
+          <div class="stat-label">Current Weight</div>
+        </div>
+      </div>
+
+      <!-- Charts Row -->
+      <div class="grid grid-2" style="margin-top: 32px;">
+        <div class="card">
+          <h3 style="margin-bottom: 20px;">Weekly Workouts</h3>
+          <canvas id="workoutChart"></canvas>
+        </div>
+        <div class="card">
+          <h3 style="margin-bottom: 20px;">Calorie Trend</h3>
+          <canvas id="calorieChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Today's Activity -->
+      <div class="card" style="margin-top: 32px;">
+        <h3 style="margin-bottom: 20px;">Today's Activity</h3>
+        <div class="grid grid-2">
+          <div>
+            <p style="color: var(--text-tertiary); font-size: 14px; margin-bottom: 8px;">Workouts Today</p>
+            <p style="font-size: 24px; font-weight: bold;" id="today-workouts">0</p>
+          </div>
+          <div>
+            <p style="color: var(--text-tertiary); font-size: 14px; margin-bottom: 8px;">Calories Today</p>
+            <p style="font-size: 24px; font-weight: bold;" id="today-calories">0 kcal</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recent Workouts -->
+      <div class="card" style="margin-top: 32px;">
+        <h3 style="margin-bottom: 20px;">Recent Workouts</h3>
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Exercise</th>
+              <th>Sets</th>
+              <th>Reps</th>
+              <th>Weight</th>
+              <th>Date</th>
+            </tr>
+          </thead>
+          <tbody id="recent-workouts">
+            <tr>
+              <td colspan="5" style="text-align: center; color: var(--text-tertiary);">No workouts yet</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/sidebar.js"></script>
+  <script>
+    let workoutChart, calorieChart;
+
+    document.addEventListener('DOMContentLoaded', () => {
+      loadSidebar();
+      loadDashboard();
+    });
+
+    async function loadDashboard() {
+      try {
+        // Load summary stats
+        const summaryResponse = await fetch('/api/users/dashboard/summary');
+        if (summaryResponse.ok) {
+          const summary = await summaryResponse.json();
+          document.getElementById('stat-workouts').textContent = summary.totalWorkouts;
+          document.getElementById('stat-calories').textContent = summary.totalCalories;
+          document.getElementById('stat-bmi').textContent = summary.bmi;
+          document.getElementById('stat-weight').textContent = summary.currentWeight !== 'N/A' 
+            ? summary.currentWeight + ' kg' 
+            : 'N/A';
+          document.getElementById('today-workouts').textContent = summary.todayWorkouts;
+          document.getElementById('today-calories').textContent = summary.todayCalories + ' kcal';
+        }
+
+        // Load recent workouts
+        const workoutsResponse = await fetch('/api/workouts');
+        if (workoutsResponse.ok) {
+          const workouts = await workoutsResponse.json();
+          const tbody = document.getElementById('recent-workouts');
+          tbody.innerHTML = '';
+          
+          workouts.slice(0, 5).forEach(workout => {
+            const row = document.createElement('tr');
+            row.innerHTML = `
+              <td>${workout.exercise_name}</td>
+              <td>${workout.sets}</td>
+              <td>${workout.reps}</td>
+              <td>${workout.weight_kg ? workout.weight_kg + ' kg' : '-'}</td>
+              <td>${new Date(workout.workout_date).toLocaleDateString()}</td>
+            `;
+            tbody.appendChild(row);
+          });
+
+          if (workouts.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--text-tertiary);">No workouts yet</td></tr>';
+          }
+
+          // Initialize workout chart
+          initializeWorkoutChart(workouts);
+        }
+
+        // Load calorie trend
+        const mealsResponse = await fetch('/api/meals/trend');
+        if (mealsResponse.ok) {
+          const mealData = await mealsResponse.json();
+          initializeCalorieChart(mealData);
+        }
+      } catch (error) {
+        console.error('Error loading dashboard:', error);
+      }
+    }
+
+    function initializeWorkoutChart(workouts) {
+      // Group workouts by day
+      const dayMap = {};
+      workouts.forEach(w => {
+        const date = new Date(w.workout_date).toLocaleDateString('en-US', { weekday: 'short' });
+        dayMap[date] = (dayMap[date] || 0) + 1;
+      });
+
+      const labels = Object.keys(dayMap).slice(-7);
+      const data = Object.values(dayMap).slice(-7);
+
+      const ctx = document.getElementById('workoutChart').getContext('2d');
+      workoutChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [{
+            label: 'Workouts',
+            data: data,
+            backgroundColor: 'rgba(99, 102, 241, 0.6)',
+            borderColor: 'rgba(99, 102, 241, 1)',
+            borderWidth: 2,
+            borderRadius: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: true,
+          plugins: {
+            legend: {
+              display: false
+            }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              grid: {
+                color: 'rgba(71, 85, 105, 0.1)'
+              }
+            },
+            x: {
+              grid: {
+                display: false
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function initializeCalorieChart(mealData) {
+      const labels = mealData.map(m => new Date(m.meal_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
+      const data = mealData.map(m => m.total_calories);
+
+      const ctx = document.getElementById('calorieChart').getContext('2d');
+      calorieChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: labels,
+          datasets: [{
+            label: 'Calories',
+            data: data,
+            borderColor: 'rgba(236, 72, 153, 1)',
+            backgroundColor: 'rgba(236, 72, 153, 0.1)',
+            borderWidth: 2,
+            fill: true,
+            tension: 0.4,
+            pointRadius: 4,
+            pointBackgroundColor: 'rgba(236, 72, 153, 1)'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: true,
+          plugins: {
+            legend: {
+              display: false
+            }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              grid: {
+                color: 'rgba(71, 85, 105, 0.1)'
+              }
+            },
+            x: {
+              grid: {
+                display: false
+              }
+            }
+          }
+        }
+      });
+    }
+  </script>
+</body>
+</html>
